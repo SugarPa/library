@@ -1,8 +1,13 @@
 #include "PrintedBook.h"
+#include "InvalidDataException.h"
 #include <iostream>
+#include <format>
 
 PrintedBook::PrintedBook(int id, const std::string& title, const std::string& publisher, int year, unsigned short copies, int pages)
     : Book(id, title, publisher, year, copies), page_count(pages) {
+    if (pages <= 0) {
+        throw InvalidDataException(std::format("количество страниц должно быть положительным ({})", pages));
+    }
 }
 
 int PrintedBook::get_page_count() const {

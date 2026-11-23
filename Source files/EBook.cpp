@@ -1,8 +1,16 @@
 #include "EBook.h"
+#include "InvalidDataException.h"
 #include <iostream>
+#include <format>
 
 EBook::EBook(int id, const std::string& title, const std::string& publisher, int year, unsigned short copies, double size, const std::string& fmt)
     : Book(id, title, publisher, year, copies), file_size_mb(size), format(fmt) {
+    if (size <= 0.0) {
+        throw InvalidDataException(std::format("размер файла электронной книги должен быть больше 0 ({})", size));
+    }
+    if (fmt.empty()) {
+        throw InvalidDataException("формат электронной книги не может быть пустым");
+    }
 }
 
 double EBook::get_file_size_mb() const {
@@ -27,6 +35,8 @@ double EBook::get_specific_value() const {
 }
 
 double EBook::calculate_download_time(double speed_mbps) const {
-    if (speed_mbps <= 0) return 0.0;
+    if (speed_mbps <= 0.0) {
+        throw InvalidDataException(std::format("скорость скачивания должна быть больше 0 Мбит/с (передано {})", speed_mbps));
+    }
     return (file_size_mb * 8.0) / speed_mbps;
 }

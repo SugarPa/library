@@ -2,6 +2,11 @@
 #include "PrintedBook.h"
 #include "EBook.h"
 #include "AudioBook.h"
+#include "InvalidDataException.h"
+#include "ObjectNotFoundException.h"
+#include "DuplicateIdException.h"
+#include "LimitExceededException.h"
+#include "InvalidOperationException.h"
 #include <iostream>
 #include <limits>
 #include <algorithm>
@@ -16,13 +21,24 @@ void LibraryManager::log_operation(const std::string& entry) {
 }
 
 void LibraryManager::add_book(std::unique_ptr<Book> book) {
-    if (!book) return;
+    if (!book) {
+        throw InvalidOperationException("нельзя добавить пустой указатель на книгу (nullptr)");
+    }
+
     if (book->get_id() == 0) {
         book->set_id(next_book_id++);
     }
-    else if (book->get_id() >= next_book_id) {
-        next_book_id = book->get_id() + 1;
+    else {
+        if (const bool exists = books.contains_if([target_id = book->get_id()](const std::unique_ptr<Book>& b) {
+            return b && b->get_id() == target_id;
+            }); exists) {
+            throw DuplicateIdException(std::format("книга с ID={} уже существует в библиотеке", book->get_id()));
+        }
+        if (book->get_id() >= next_book_id) {
+            next_book_id = book->get_id() + 1;
+        }
     }
+
     std::string title = book->get_title();
     int id = book->get_id();
     books.add(std::move(book));
@@ -35,7 +51,11 @@ void LibraryManager::add_book_from_console() {
     if (!(std::cin >> type_choice)) {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        return;
+        throw InvalidDataException("некорректный ввод типа книги");
+    }
+
+    if (type_choice < 1 || type_choice > 3) {
+        throw InvalidDataException(std::format("недопустимый выбор типа книги: {}", type_choice));
     }
 
     std::string title;
@@ -47,6 +67,9 @@ void LibraryManager::add_book_from_console() {
 
     std::cout << "Введите название: ";
     std::getline(std::cin >> std::ws, title);
+    if (title.empty()) {
+        throw InvalidDataException("название книги не может быть пустым");
+    }
 
     std::cout << "Введите издательство: ";
     std::getline(std::cin, publisher);
@@ -63,32 +86,43 @@ void LibraryManager::add_book_from_console() {
     int current_year = local_time.tm_year + 1900;
 
     std::cout << "Введите год издания (0-" << current_year << "): ";
-    while (!(std::cin >> year) || year < 0 || year > current_year) {
-        std::cout << "Ошибка! Введите корректный год: ";
+    if (!(std::cin >> year)) {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный формат года издания");
+    }
+    if (year < 0 || year > current_year) {
+        throw InvalidDataException(std::format("год издания {} выходит за допустимый диапазон [0..{}]", year, current_year));
     }
 
     std::cout << "Введите количество экземпляров: ";
-    while (!(std::cin >> copies)) {
-        std::cout << "Ошибка! Введите корректное число: ";
+    if (!(std::cin >> copies)) {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректное количество экземпляров");
     }
 
-    int current_id = next_book_id++;
+    int current_id = next_book_id;
 
     if (type_choice == 1) {
         int pages;
         std::cout << "Введите количество страниц: ";
-        std::cin >> pages;
+        if (!(std::cin >> pages)) {
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            throw InvalidDataException("некорректное количество страниц");
+        }
         add_book(std::make_unique<PrintedBook>(current_id, title, publisher, year, copies, pages));
     }
     else if (type_choice == 2) {
         double size;
         std::string format;
         std::cout << "Введите размер файла (MB): ";
-        std::cin >> size;
+        if (!(std::cin >> size)) {
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            throw InvalidDataException("некорректный размер файла");
+        }
         std::cout << "Введите формат (например, PDF, EPUB): ";
         std::getline(std::cin >> std::ws, format);
         add_book(std::make_unique<EBook>(current_id, title, publisher, year, copies, size, format));
@@ -97,13 +131,14 @@ void LibraryManager::add_book_from_console() {
         int duration;
         std::string narrator;
         std::cout << "Введите длительность (минут): ";
-        std::cin >> duration;
+        if (!(std::cin >> duration)) {
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            throw InvalidDataException("некорректная длительность аудиокниги");
+        }
         std::cout << "Введите имя чтеца: ";
         std::getline(std::cin >> std::ws, narrator);
         add_book(std::make_unique<AudioBook>(current_id, title, publisher, year, copies, duration, narrator));
-    }
-    else {
-        std::cout << "Неверный тип книги!" << std::endl;
     }
 }
 
@@ -113,9 +148,22 @@ LibraryManager& LibraryManager::operator+=(std::unique_ptr<Book> book) {
 }
 
 LibraryManager& LibraryManager::operator+=(const Reader& reader) {
+    add_reader(reader);
+    return *this;
+}
+
+void LibraryManager::add_reader(const Reader& reader) {
+    if (reader.get_library_card().empty()) {
+        throw InvalidDataException("номер читательского билета не может быть пустым");
+    }
+    if (const bool card_exists = readers.contains_if([&reader](const Reader& r) {
+        return r.get_library_card() == reader.get_library_card();
+        }); card_exists) {
+        throw DuplicateIdException(std::format("читатель с билетом \"{}\" уже зарегистрирован", reader.get_library_card()));
+    }
+
     readers.add(reader);
     log_operation(std::format("Зарегистрирован читатель: {} ({})", reader.get_name(), reader.get_library_card()));
-    return *this;
 }
 
 void LibraryManager::show_all_books() const {
@@ -131,27 +179,61 @@ void LibraryManager::show_all_books() const {
 }
 
 Book* LibraryManager::find_book_by_id(int id) {
+    if (id <= 0) {
+        throw InvalidDataException(std::format("ID книги должен быть положительным ({})", id));
+    }
     const auto* const found = books.get_by_key(id, [](const std::unique_ptr<Book>& b) {
         return b->get_id();
         });
-    return found ? found->get() : nullptr;
+    if (!found || !(*found)) {
+        throw ObjectNotFoundException(std::format("книга с ID={}", id));
+    }
+    return found->get();
 }
 
 const Book* LibraryManager::find_book_by_id(int id) const {
+    if (id <= 0) {
+        throw InvalidDataException(std::format("ID книги должен быть положительным ({})", id));
+    }
     const auto* const found = books.get_by_key(id, [](const std::unique_ptr<Book>& b) {
         return b->get_id();
         });
-    return found ? found->get() : nullptr;
+    if (!found || !(*found)) {
+        throw ObjectNotFoundException(std::format("книга с ID={}", id));
+    }
+    return found->get();
 }
 
 Book* LibraryManager::find_book_by_title(std::string_view title) {
+    if (title.empty()) {
+        throw InvalidDataException("название книги для поиска не может быть пустым");
+    }
     const auto* const found = books.find_if([title](const std::unique_ptr<Book>& b) {
-        return b->get_title() == title;
+        return b && b->get_title() == title;
         });
-    return found ? found->get() : nullptr;
+    if (!found || !(*found)) {
+        throw ObjectNotFoundException(std::format("книга с названием \"{}\"", title));
+    }
+    return found->get();
+}
+
+const Book* LibraryManager::find_book_by_title(std::string_view title) const {
+    if (title.empty()) {
+        throw InvalidDataException("название книги для поиска не может быть пустым");
+    }
+    const auto* const found = books.find_if([title](const std::unique_ptr<Book>& b) {
+        return b && b->get_title() == title;
+        });
+    if (!found || !(*found)) {
+        throw ObjectNotFoundException(std::format("книга с названием \"{}\"", title));
+    }
+    return found->get();
 }
 
 std::vector<const Book*> LibraryManager::find_books_from_year(int min_year) const {
+    if (min_year < 0) {
+        throw InvalidDataException(std::format("минимальный год не может быть отрицательным ({})", min_year));
+    }
     auto matches = find_all_by_criteria(books, [min_year](const std::unique_ptr<Book>& b) {
         return b && b->get_year() >= min_year;
         });
@@ -165,10 +247,18 @@ std::vector<const Book*> LibraryManager::find_books_from_year(int min_year) cons
 }
 
 std::size_t LibraryManager::restock_available_books(unsigned short add_copies) {
+    if (add_copies == 0) {
+        throw LimitExceededException("количество добавляемых экземпляров должно быть больше 0");
+    }
     std::size_t updated = process_by_criteria(
         books,
         [](const std::unique_ptr<Book>& b) { return b && b->is_available(); },
         [add_copies](const std::unique_ptr<Book>& b) {
+            if (b->get_copies() > std::numeric_limits<unsigned short>::max() - add_copies) {
+                throw LimitExceededException(std::format(
+                    "переполнение количества экземпляров для книги \"{}\" (ID={})",
+                    b->get_title(), b->get_id()));
+            }
             b->set_copies(static_cast<unsigned short>(b->get_copies() + add_copies));
         }
     );
@@ -181,21 +271,19 @@ std::size_t LibraryManager::restock_available_books(unsigned short add_copies) {
 void LibraryManager::add_reader_from_console() {
     Reader r;
     std::cin >> r;
-    std::string info = std::format("{} ({})", r.get_name(), r.get_library_card());
-    readers.add(std::move(r));
-    log_operation(std::format("Добавлен читатель: {}", info));
+    add_reader(r);
     std::cout << "Читатель успешно добавлен!" << std::endl;
 }
 
 bool LibraryManager::edit_reader(const std::string& library_card) {
     Reader* reader = find_reader_by_card(library_card);
-    if (!reader) {
-        std::cout << "Ошибка: читатель не найден!" << std::endl;
-        return false;
-    }
     std::cout << "\n1. Изменить имя\n2. Изменить номер билета\nВыбор: ";
     int choice;
-    std::cin >> choice;
+    if (!(std::cin >> choice)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный выбор действия при редактировании читателя");
+    }
     if (choice == 1) {
         std::string name;
         std::cout << "Новое имя: ";
@@ -208,11 +296,16 @@ bool LibraryManager::edit_reader(const std::string& library_card) {
         std::string card;
         std::cout << "Новый билет: ";
         std::getline(std::cin >> std::ws, card);
+        if (card != library_card && readers.contains_if([&card](const Reader& r) {
+            return r.get_library_card() == card;
+            })) {
+            throw DuplicateIdException(std::format("читательский билет \"{}\" уже занят", card));
+        }
         reader->set_library_card(card);
         log_operation(std::format("Изменён номер билета читателя на \"{}\"", card));
         return true;
     }
-    return false;
+    throw InvalidDataException(std::format("недопустимый пункт редактирования читателя: {}", choice));
 }
 
 void LibraryManager::show_all_readers() const {
@@ -226,23 +319,43 @@ std::vector<const Reader*> LibraryManager::find_readers_with_books(bool with_boo
 }
 
 std::vector<const Reader*> LibraryManager::find_readers_by_name(std::string_view name) const {
+    if (name.empty()) {
+        throw InvalidDataException("имя читателя для поиска не может быть пустым");
+    }
     return find_by_field(readers, [](const Reader& r) { return r.get_name(); }, std::string(name));
 }
 
 std::vector<const Reader*> LibraryManager::find_readers_by_borrowed_book_id(int book_id) const {
+    if (book_id <= 0) {
+        throw InvalidDataException(std::format("ID книги должен быть положительным ({})", book_id));
+    }
     return find_by_field(readers, [](const Reader& r) { return r.get_borrowed_book_id(); }, book_id);
 }
 
 Reader* LibraryManager::find_reader_by_card(std::string_view library_card) {
-    return readers.get_by_key(library_card, [](const Reader& r) {
+    if (library_card.empty()) {
+        throw InvalidDataException("номер читательского билета не может быть пустым");
+    }
+    Reader* found = readers.get_by_key(library_card, [](const Reader& r) {
         return r.get_library_card();
         });
+    if (!found) {
+        throw ObjectNotFoundException(std::format("читатель с билетом \"{}\"", library_card));
+    }
+    return found;
 }
 
 const Reader* LibraryManager::find_reader_by_card(std::string_view library_card) const {
-    return readers.get_by_key(library_card, [](const Reader& r) {
+    if (library_card.empty()) {
+        throw InvalidDataException("номер читательского билета не может быть пустым");
+    }
+    const Reader* found = readers.get_by_key(library_card, [](const Reader& r) {
         return r.get_library_card();
         });
+    if (!found) {
+        throw ObjectNotFoundException(std::format("читатель с билетом \"{}\"", library_card));
+    }
+    return found;
 }
 
 void LibraryManager::clear_all_data() {
@@ -283,23 +396,18 @@ const Book* LibraryManager::get_oldest_book() const {
 
 bool LibraryManager::borrow_book(const std::string& library_card, int book_id) {
     Reader* reader = find_reader_by_card(library_card);
-    if (!reader) {
-        std::cout << "Читатель не найден!" << std::endl;
-        return false;
-    }
     if (reader->has_book_now()) {
-        std::cout << "У читателя уже есть книга на руках!" << std::endl;
-        return false;
+        throw LimitExceededException(std::format(
+            "читатель {} ({}) уже имеет книгу на руках (ID={})",
+            reader->get_name(), library_card, reader->get_borrowed_book_id()));
     }
+
     Book* book = find_book_by_id(book_id);
-    if (!book) {
-        std::cout << "Книга не найдена!" << std::endl;
-        return false;
-    }
     if (!book->is_available()) {
-        std::cout << "Нет доступных экземпляров книги!" << std::endl;
-        return false;
+        throw LimitExceededException(std::format(
+            "нет доступных экземпляров книги \"{}\" (ID={})", book->get_title(), book_id));
     }
+
     book->borrow();
     reader->borrow_book(book_id);
     log_operation(std::format("Выдана книга ID={} читателю {}", book_id, library_card));
@@ -310,11 +418,24 @@ bool LibraryManager::borrow_book(const std::string& library_card, int book_id) {
 void LibraryManager::remove_book(const Book& book) {
     int id = book.get_id();
     std::string title = book.get_title();
-    books.remove_if([id](const auto& ptr) {
-        return ptr->get_id() == id;
-        });
+    if (is_book_borrowed(id)) {
+        throw InvalidOperationException(std::format(
+            "нельзя удалить книгу \"{}\" (ID={}), так как она выдана читателю", title, id));
+    }
+
+    if (const std::size_t removed = books.remove_if([id](const auto& ptr) {
+        return ptr && ptr->get_id() == id;
+        }); removed == 0) {
+        throw ObjectNotFoundException(std::format("книга с ID={}", id));
+    }
+
     log_operation(std::format("Удалена книга [ID={}] \"{}\"", id, title));
     std::cout << "Книга удалена из библиотеки." << std::endl;
+}
+
+void LibraryManager::remove_book_by_id(int book_id) {
+    const Book* book_ptr = find_book_by_id(book_id);
+    remove_book(*book_ptr);
 }
 
 LibraryManager& LibraryManager::operator-=(const Book& book) {
@@ -324,14 +445,14 @@ LibraryManager& LibraryManager::operator-=(const Book& book) {
 
 bool LibraryManager::return_book(const std::string& library_card) {
     Reader* reader = find_reader_by_card(library_card);
-    if (!reader || !reader->has_book_now()) {
-        std::cout << "У этого читателя нет книг на руках." << std::endl;
-        return false;
+    if (!reader->has_book_now()) {
+        throw InvalidOperationException(std::format(
+            "у читателя {} ({}) нет книги на руках", reader->get_name(), library_card));
     }
+
     int book_id = reader->get_borrowed_book_id();
-    if (Book* book = find_book_by_id(book_id); book) {
-        book->return_copy();
-    }
+    Book* book = find_book_by_id(book_id);
+    book->return_copy();
     reader->return_book();
     log_operation(std::format("Возвращена книга ID={} от читателя {}", book_id, library_card));
     std::cout << "Книга успешно возвращена в библиотеку!" << std::endl;

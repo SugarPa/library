@@ -1,9 +1,16 @@
 #include "AudioBook.h"
+#include "InvalidDataException.h"
 #include <iostream>
 #include <format>
 
 AudioBook::AudioBook(int id, const std::string& title, const std::string& publisher, int year, unsigned short copies, int duration, const std::string& narrator)
     : Book(id, title, publisher, year, copies), duration_minutes(duration), narrator(narrator) {
+    if (duration <= 0) {
+        throw InvalidDataException(std::format("длительность аудиокниги должна быть больше 0 минут ({})", duration));
+    }
+    if (narrator.empty()) {
+        throw InvalidDataException("имя чтеца не может быть пустым");
+    }
 }
 
 int AudioBook::get_duration_minutes() const {

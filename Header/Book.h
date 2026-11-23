@@ -1,4 +1,6 @@
 #pragma once
+#include "InvalidDataException.h"
+#include "LimitExceededException.h"
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -6,6 +8,7 @@
 #include <chrono>
 #include <ctime>
 #include <compare>
+#include <format>
 
 class Book {
 private:
@@ -15,6 +18,9 @@ private:
     int year;
     unsigned short copies;
 
+    static int current_year_now();
+    static void validate_year(int value);
+
 protected:
     Book() : id(0), year(0), copies(0) {}
     Book(int id, const std::string& title, const std::string& publisher, int year, unsigned short copies);
@@ -22,7 +28,7 @@ protected:
 public:
     virtual ~Book() = default;
     virtual std::string get_type_name() const = 0;
-    virtual void print_info() const = 0;
+    virtual void print_info() const;
     virtual double get_specific_value() const = 0;
 
     std::string get_title() const;
@@ -53,6 +59,7 @@ public:
         return os;
     }
 
+    friend std::istream& operator>>(std::istream& is, Book& book);
     friend std::istream& operator>>(std::istream& is, Book& book) {
         if (is.peek() == '\n') {
             is.ignore();
@@ -62,9 +69,8 @@ public:
 
         std::cout << "Введите название: ";
         std::getline(is >> std::ws, book.title);
-        while (book.title.empty()) {
-            std::cout << "Название не может быть пустым! Повторите ввод: ";
-            std::getline(is, book.title);
+        if (book.title.empty()) {
+            throw InvalidDataException("название книги не может быть пустым");
         }
 
         std::cout << "Введите издательство: ";
@@ -73,26 +79,23 @@ public:
             book.publisher = "Неизвестно";
         }
 
-        auto now = std::chrono::system_clock::now();
-        std::time_t t = std::chrono::system_clock::to_time_t(now);
-        std::tm local_time;
-        localtime_s(&local_time, &t);
-        int current_year = local_time.tm_year + 1900;
-
-        std::cout << "Введите год издания (0-" << current_year << "): ";
-        while (!(is >> book.year) || book.year < 0 || book.year > current_year) {
-            std::cout << "Ошибка! Введите корректный год (0-" << current_year << "): ";
+        int max_year = current_year_now();
+        std::cout << "Введите год издания (0-" << max_year << "): ";
+        if (!(is >> book.year)) {
             is.clear();
             is.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            throw InvalidDataException("некорректный ввод года издания");
         }
+        validate_year(book.year);
 
         std::cout << "Введите количество экземпляров: ";
-        while (!(is >> book.copies)) {
-            std::cout << "Ошибка! Введите корректное число: ";
+        if (!(is >> book.copies)) {
             is.clear();
             is.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            throw InvalidDataException("некорректное количество экземпляров");
         }
 
         return is;
     }
 };
+

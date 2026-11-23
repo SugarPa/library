@@ -1,10 +1,10 @@
 #pragma once
+#include "OutOfRangeException.h"
 #include <iostream>
 #include <vector>
 #include <algorithm>
 #include <ranges>
 #include <memory>
-#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <string>
@@ -58,7 +58,7 @@ public:
 
     bool remove_at(std::size_t index) {
         if (index >= items.size()) {
-            return false;
+            throw OutOfRangeException(index, items.size());
         }
         items.erase(items.begin() + static_cast<std::ptrdiff_t>(index));
         return true;
@@ -73,23 +73,29 @@ public:
 
     T& at(std::size_t index) {
         if (index >= items.size()) {
-            throw std::out_of_range("Collection::at: индекс выходит за пределы коллекции");
+            throw OutOfRangeException(index, items.size());
         }
         return items[index];
     }
 
     const T& at(std::size_t index) const {
         if (index >= items.size()) {
-            throw std::out_of_range("Collection::at: индекс выходит за пределы коллекции");
+            throw OutOfRangeException(index, items.size());
         }
         return items[index];
     }
 
     T& operator[](std::size_t index) {
+        if (index >= items.size()) {
+            throw OutOfRangeException(index, items.size());
+        }
         return items[index];
     }
 
     const T& operator[](std::size_t index) const {
+        if (index >= items.size()) {
+            throw OutOfRangeException(index, items.size());
+        }
         return items[index];
     }
 

@@ -2,6 +2,15 @@
 
 Reader::Reader(const std::string& name, const std::string& library_card, int borrowed_book_id, bool has_book)
     : name(name), library_card(library_card), borrowed_book_id(borrowed_book_id), has_book(has_book) {
+    if (name.empty()) {
+        throw InvalidDataException("имя читателя не может быть пустым");
+    }
+    if (library_card.empty()) {
+        throw InvalidDataException("номер читательского билета не может быть пустым");
+    }
+    if (has_book && borrowed_book_id <= 0) {
+        throw InvalidDataException(std::format("некорректный ID выданной книги ({}) при активной выдаче", borrowed_book_id));
+    }
 }
 
 std::string Reader::get_name() const {
@@ -21,22 +30,25 @@ bool Reader::get_has_book() const {
 }
 
 void Reader::set_name(std::string_view new_name) {
-    if (!new_name.empty()) {
-        name = new_name;
+    if (new_name.empty()) {
+        throw InvalidDataException("новое имя читателя не может быть пустым");
     }
+    name = new_name;
 }
 
 void Reader::set_library_card(std::string_view new_library_card) {
-    if (!new_library_card.empty()) {
-        library_card = new_library_card;
+    if (new_library_card.empty()) {
+        throw InvalidDataException("новый номер читательского билета не может быть пустым");
     }
+    library_card = new_library_card;
 }
 
 void Reader::set_borrowed_book_id(int new_id) {
-    if (new_id > 0) {
-        borrowed_book_id = new_id;
-        has_book = true;
+    if (new_id <= 0) {
+        throw InvalidDataException(std::format("ID книги должен быть положительным ({})", new_id));
     }
+    borrowed_book_id = new_id;
+    has_book = true;
 }
 
 void Reader::set_has_book(bool status) {
@@ -47,19 +59,25 @@ void Reader::set_has_book(bool status) {
 }
 
 void Reader::borrow_book(int book_id) {
-    if (!has_book && book_id > 0) {
-        borrowed_book_id = book_id;
-        has_book = true;
+    if (book_id <= 0) {
+        throw InvalidDataException(std::format("некорректный ID книги для выдачи ({})", book_id));
     }
+    if (has_book) {
+        throw LimitExceededException(std::format(
+            "читатель {} ({}) уже имеет книгу ID={} на руках", name, library_card, borrowed_book_id));
+    }
+    borrowed_book_id = book_id;
+    has_book = true;
 }
 
 bool Reader::return_book() {
-    if (has_book) {
-        has_book = false;
-        borrowed_book_id = 0;
-        return true;
+    if (!has_book) {
+        throw InvalidOperationException(std::format(
+            "у читателя {} ({}) нет книги на руках для возврата", name, library_card));
     }
-    return false;
+    has_book = false;
+    borrowed_book_id = 0;
+    return true;
 }
 
 bool Reader::has_book_now() const {

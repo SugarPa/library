@@ -1,7 +1,11 @@
 #pragma once
+#include "InvalidDataException.h"
+#include "LimitExceededException.h"
+#include "InvalidOperationException.h"
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <format>
 
 class Reader {
 private:
@@ -43,8 +47,15 @@ public:
         }
         std::cout << "Введите имя читателя: ";
         std::getline(is >> std::ws, reader.name);
+        if (reader.name.empty()) {
+            throw InvalidDataException("имя читателя не может быть пустым");
+        }
+
         std::cout << "Введите номер читательского билета: ";
         std::getline(is, reader.library_card);
+        if (reader.library_card.empty()) {
+            throw InvalidDataException("номер читательского билета не может быть пустым");
+        }
 
         return is;
     }
