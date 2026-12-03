@@ -37,8 +37,12 @@ static void print_menu() {
         << "19. Показать дополненную информацию про книги\n"
         << "20. Найти книги начиная с указанного года\n"
         << "21. Показать читателей по статусу выдачи (с книгой / без книги)\n"
-        << "22. Пополнить экземпляры книг в наличии\n"
+        << "22. Пополнить экземпляры доступных книг\n"
+        << "23. Показать журнал операций\n"
         << "24. Найти читателя по имени или по ID выданной книги\n"
+        << "25. Сохранить состояние в файл\n"
+        << "26. Загрузить состояние из файла\n"
+        << "27. Сформировать текстовый отчёт\n"
         << "0. Выход\n\nВыберите действие: ";
 }
 
@@ -103,6 +107,9 @@ static void handle_reader_action(LibraryManager& library, int choice) {
         std::cout << "Введите номер читательского билета: ";
         std::getline(std::cin >> std::ws, card);
         const Reader* reader = library.find_reader_by_card(card);
+        if (!reader) {
+            throw ObjectNotFoundException("читатель с таким номером билета не найден");
+        }
         std::cout << "\nНайден читатель:\n" << *reader << std::endl;
         break;
     }
@@ -253,6 +260,9 @@ static void handle_menu_choice(LibraryManager& library, int choice) {
             throw InvalidDataException("некорректный ввод ID книги");
         }
         const Book* book = library.find_book_by_id(id);
+        if (!book) {
+            throw ObjectNotFoundException("книга с таким ID не найдена");
+        }
         std::cout << "\nНайдена книга:\n";
         book->print_info();
         std::cout << std::endl;
@@ -263,6 +273,9 @@ static void handle_menu_choice(LibraryManager& library, int choice) {
         std::cout << "Введите название книги: ";
         std::getline(std::cin >> std::ws, title);
         const Book* book = library.find_book_by_title(title);
+        if (!book) {
+            throw ObjectNotFoundException("книга с таким названием не найдена");
+        }
         std::cout << "\nНайдена книга:\n";
         book->print_info();
         std::cout << std::endl;
@@ -332,6 +345,18 @@ static void handle_menu_choice(LibraryManager& library, int choice) {
         break;
     case 24:
         handle_find_reader_by_criterion(library);
+        break;
+    case 25:
+        library.save_state_to_file("library_state.txt");
+        std::cout << "Состояние успешно сохранено в library_state.txt." << std::endl;
+        break;
+    case 26:
+        library.load_state_from_file("library_state.txt");
+        std::cout << "Состояние успешно загружено из library_state.txt." << std::endl;
+        break;
+    case 27:
+        library.generate_report("report.txt");
+        std::cout << "Текстовый отчёт успешно сформирован в report.txt." << std::endl;
         break;
     case 0:
         std::cout << "Выход из программы." << std::endl;

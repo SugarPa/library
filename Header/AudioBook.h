@@ -16,4 +16,6 @@ public:
     std::string get_type_name() const override;
     void print_info() const override;
     double get_specific_value() const override;
+    void save_to_file(std::ostream& os) const override;
+    void load_from_file(std::istream& is) override;
 };

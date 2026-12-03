@@ -14,4 +14,6 @@ public:
     void print_info() const override;
     double get_specific_value() const override;
     double calculate_weight_grams() const;
+    void save_to_file(std::ostream& os) const override;
+    void load_from_file(std::istream& is) override;
 };

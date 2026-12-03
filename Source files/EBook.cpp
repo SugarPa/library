@@ -40,3 +40,29 @@ double EBook::calculate_download_time(double speed_mbps) const {
     }
     return (file_size_mb * 8.0) / speed_mbps;
 }
+
+void EBook::save_to_file(std::ostream& os) const {
+    Book::save_to_file(os);
+    os << file_size_mb << '\n'
+        << format << '\n';
+    if (os.fail()) {
+        throw InvalidOperationException("ошибка записи данных электронной книги");
+    }
+}
+
+void EBook::load_from_file(std::istream& is) {
+    Book::load_from_file(is);
+    double size = 0.0;
+    std::string fmt;
+    if (!(is >> size)) {
+        throw InvalidDataException("ошибка чтения размера файла электронной книги");
+    }
+    if (!std::getline(is >> std::ws, fmt) || fmt.empty()) {
+        throw InvalidDataException("ошибка чтения или пустой формат электронной книги");
+    }
+    if (size <= 0.0 || size > 100000.0) {
+        throw LimitExceededException(std::format("некорректный размер файла электронной книги: {}", size));
+    }
+    file_size_mb = size;
+    format = fmt;
+}

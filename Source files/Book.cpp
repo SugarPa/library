@@ -2,6 +2,8 @@
 #include <iostream>
 #include <format>
 #include <limits>
+#include <fstream>
+#include <sstream>
 
 int Book::current_year_now() {
     auto now = std::chrono::system_clock::now();
@@ -95,4 +97,50 @@ void Book::return_copy() {
         throw LimitExceededException(std::format("достигнут максимум экземпляров для книги \"{}\" (ID={})", title, id));
     }
     copies++;
+}
+
+void Book::save_to_file(std::ostream& os) const {
+    os << id << '\n'
+        << title << '\n'
+        << publisher << '\n'
+        << year << '\n'
+        << copies << '\n';
+    if (os.fail()) {
+        throw InvalidOperationException("ошибка записи базовых данных книги в поток");
+    }
+}
+
+void Book::load_from_file(std::istream& is) {
+    int new_id = 0;
+    std::string new_title;
+    std::string new_publisher;
+    int new_year = 0;
+    unsigned short new_copies = 0;
+
+    if (!(is >> new_id)) {
+        throw InvalidDataException("ошибка чтения ID книги из файла");
+    }
+    if (!std::getline(is >> std::ws, new_title) || new_title.empty()) {
+        throw InvalidDataException("ошибка чтения или пустое название книги в файле");
+    }
+    if (!std::getline(is >> std::ws, new_publisher) || new_publisher.empty()) {
+        throw InvalidDataException("ошибка чтения или пустое издательство книги в файле");
+    }
+    if (!(is >> new_year)) {
+        throw InvalidDataException("ошибка чтения года издания книги из файла");
+    }
+    if (!(is >> new_copies)) {
+        throw InvalidDataException("ошибка чтения количества экземпляров книги из файла");
+    }
+
+    if (new_id <= 0) {
+        throw InvalidDataException(std::format("некорректный ID книги в файле: {}", new_id));
+    }
+    validate_year(new_year);
+
+    id = new_id;
+    title = new_title;
+    publisher = new_publisher;
+    year = new_year;
+    copies = new_copies;
 }

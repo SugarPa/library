@@ -30,3 +30,23 @@ double PrintedBook::get_specific_value() const {
 double PrintedBook::calculate_weight_grams() const {
     return page_count * 5.5;
 }
+
+void PrintedBook::save_to_file(std::ostream& os) const {
+    Book::save_to_file(os);
+    os << page_count << '\n';
+    if (os.fail()) {
+        throw InvalidOperationException("ошибка записи данных печатной книги");
+    }
+}
+
+void PrintedBook::load_from_file(std::istream& is) {
+    Book::load_from_file(is);
+    int pages = 0;
+    if (!(is >> pages)) {
+        throw InvalidDataException("ошибка чтения количества страниц печатной книги");
+    }
+    if (pages <= 0 || pages > 20000) {
+        throw LimitExceededException(std::format("некорректное количество страниц в файле: {}", pages));
+    }
+    page_count = pages;
+}

@@ -18,6 +18,8 @@ public:
     Reader() : borrowed_book_id(0), has_book(false) {}
     Reader(const std::string& name, const std::string& library_card, int borrowed_book_id = 0, bool has_book = false);
 
+    void save_to_file(std::ostream& os) const;
+    void load_from_file(std::istream& is);
     std::string get_name() const;
     std::string get_library_card() const;
     int get_borrowed_book_id() const;

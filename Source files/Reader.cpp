@@ -83,3 +83,46 @@ bool Reader::return_book() {
 bool Reader::has_book_now() const {
     return has_book;
 }
+
+void Reader::save_to_file(std::ostream& os) const {
+    os << name << '\n'
+        << library_card << '\n'
+        << (has_book ? 1 : 0) << '\n'
+        << borrowed_book_id << '\n';
+    if (os.fail()) {
+        throw InvalidOperationException("ошибка записи данных читателя в поток");
+    }
+}
+
+void Reader::load_from_file(std::istream& is) {
+    std::string new_name;
+    std::string new_card;
+    int flag = 0;
+    int book_id = 0;
+
+    if (!std::getline(is >> std::ws, new_name) || new_name.empty()) {
+        throw InvalidDataException("ошибка чтения или пустое имя читателя в файле");
+    }
+    if (!std::getline(is >> std::ws, new_card) || new_card.empty()) {
+        throw InvalidDataException("ошибка чтения или пустой номер билета в файле");
+    }
+    if (!(is >> flag) || (flag != 0 && flag != 1)) {
+        throw InvalidDataException("некорректный флаг наличия книги у читателя в файле");
+    }
+    if (!(is >> book_id)) {
+        throw InvalidDataException("ошибка чтения ID выданной книги читателя в файле");
+    }
+
+    bool active = (flag == 1);
+    if (active && book_id <= 0) {
+        throw InvalidDataException(std::format("некорректный ID книги ({}) при активной выдаче", book_id));
+    }
+    if (!active) {
+        book_id = 0;
+    }
+
+    name = new_name;
+    library_card = new_card;
+    has_book = active;
+    borrowed_book_id = book_id;
+}

@@ -1,6 +1,7 @@
 #pragma once
 #include "InvalidDataException.h"
 #include "LimitExceededException.h"
+#include "InvalidOperationException.h"
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -30,6 +31,8 @@ public:
     virtual std::string get_type_name() const = 0;
     virtual void print_info() const;
     virtual double get_specific_value() const = 0;
+    virtual void save_to_file(std::ostream& os) const;
+    virtual void load_from_file(std::istream& is);
 
     std::string get_title() const;
     std::string get_publisher() const;
@@ -59,7 +62,6 @@ public:
         return os;
     }
 
-    friend std::istream& operator>>(std::istream& is, Book& book);
     friend std::istream& operator>>(std::istream& is, Book& book) {
         if (is.peek() == '\n') {
             is.ignore();
@@ -98,4 +100,3 @@ public:
         return is;
     }
 };
-
