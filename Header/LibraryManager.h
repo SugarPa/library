@@ -20,10 +20,31 @@ private:
     static std::string format_log_entry(std::string_view level, std::string_view entry);
     void append_to_external_log(const std::string& formatted_entry) const;
     void log_operation(const std::string& entry, std::string_view level = "INFO") const;
+    struct LoadedBooks {
+        Collection<std::unique_ptr<Book>> books;
+        int max_id = 0;
+    };
+    void validate_load_filename(const std::string& filename) const;
+    std::ifstream open_state_file(const std::string& filename) const;
+
+    int read_state_header(std::ifstream& in, const std::string& filename) const;
+    LoadedBooks read_books_section(std::ifstream& in, const std::string& filename);
+    Collection<Reader> read_readers_section(std::ifstream& in, const std::string& filename) const;
+    Collection<std::string> read_log_section(std::ifstream& in, const std::string& filename) const;
+
+    std::unique_ptr<Book> create_book_by_tag(const std::string& tag,
+        const std::string& filename);
+
+    void apply_loaded_state(Collection<std::unique_ptr<Book>> books,
+        Collection<Reader> readers,
+        Collection<std::string> log,
+        int loaded_next_id,
+        int max_book_id,
+        const std::string& filename);
 
 public:
     LibraryManager();
-
+    void log_user_action(std::string_view action) const;
     void set_log_file_path(std::string_view path);
     std::string get_log_file_path() const;
     void show_recent_logs(std::size_t count) const;
@@ -59,7 +80,7 @@ public:
 
     void sort_books_by_year();
     const Book* get_oldest_book() const;
-    std::size_t restock_available_books(unsigned short add_copies);
+    std::size_t restock_available_books(unsigned short add_copies) const;
     void show_detailed_inf() const;
     void clear_all_data();
 

@@ -46,8 +46,7 @@ void LibraryManager::append_to_external_log(const std::string& formatted_entry) 
         throw InvalidDataException("путь к файлу журнала не может быть пустым");
     }
 
-    std::filesystem::path p(log_file_path);
-    if (p.has_parent_path()) {
+    if (std::filesystem::path p(log_file_path); p.has_parent_path()) {
         std::error_code ec;
         std::filesystem::create_directories(p.parent_path(), ec);
         if (ec) {
@@ -110,8 +109,7 @@ void LibraryManager::show_recent_logs(std::size_t count) const {
 }
 
 void LibraryManager::clear_external_log() {
-    std::ofstream out(log_file_path, std::ios::trunc);
-    if (!out.is_open()) {
+    if (std::ofstream out(log_file_path, std::ios::trunc); !out.is_open()) {
         throw InvalidOperationException(std::format(
             "не удалось очистить файл журнала \"{}\"", log_file_path));
     }
@@ -139,7 +137,7 @@ void LibraryManager::add_book(std::unique_ptr<Book> book) {
     std::string title = book->get_title();
     std::string type_name = book->get_type_name();
     books.add(std::move(book));
-    log_operation(std::format("Добавлена книга [ID={}, тип=\"{}\"]: \"{}\"", id, type_name, title), "INFO");
+    log_operation(std::format(R"(Добавлена книга [ID={}, тип="{}"]: "{}")", id, type_name, title), "INFO");
 }
 
 void LibraryManager::add_book_from_console() {
@@ -229,7 +227,7 @@ void LibraryManager::remove_book(const Book& book) {
 }
 
 void LibraryManager::remove_book_by_id(int book_id) {
-    auto* found = books.get_by_key(book_id, [](const auto& b) { return b ? b->get_id() : -1; });
+    const auto* found = books.get_by_key(book_id, [book_id](const auto& b) { return b ? b->get_id() == book_id : false; });
     if (!found || !(*found)) {
         log_operation(std::format("Ошибка удаления: книга с ID={} не найдена", book_id), "ERROR");
         throw ObjectNotFoundException(std::format("книга с ID={} не найдена", book_id));
@@ -245,7 +243,7 @@ void LibraryManager::add_reader(const Reader& reader) {
         throw DuplicateIdException(std::format("читатель с билетом \"{}\" уже зарегистрирован", reader.get_library_card()));
     }
     readers.add(reader);
-    log_operation(std::format("Зарегистрирован читатель \"{}\" (билет: \"{}\")", reader.get_name(), reader.get_library_card()), "INFO");
+    log_operation(std::format(R"(Зарегистрирован читатель "{}" (билет: "{}"))", reader.get_name(), reader.get_library_card()), "INFO");
 }
 
 void LibraryManager::add_reader_from_console() {
@@ -293,18 +291,18 @@ void LibraryManager::edit_reader(const std::string& library_card) {
 }
 
 void LibraryManager::remove_reader_by_card(const std::string& library_card) {
-    Reader* reader = find_reader_by_card(library_card);
+    const Reader* reader = find_reader_by_card(library_card);
     if (!reader) {
         log_operation(std::format("Ошибка удаления: читатель с билетом \"{}\" не найден", library_card), "ERROR");
         throw ObjectNotFoundException(std::format("читатель с билетом \"{}\" не найден", library_card));
     }
     std::string name = reader->get_name();
     readers.remove_if([&library_card](const Reader& r) { return r.get_library_card() == library_card; });
-    log_operation(std::format("Удалён читатель \"{}\" (билет: \"{}\")", name, library_card), "INFO");
+    log_operation(std::format(R"(Удалён читатель "{}" (билет: "{}"))", name, library_card), "INFO");
 }
 
 bool LibraryManager::borrow_book(const std::string& library_card, int book_id) {
-    Reader* reader = readers.get_by_key(library_card, [](Reader& r) { return r.get_library_card(); });
+    Reader* reader = readers.get_by_key(library_card, [](const Reader& r) { return r.get_library_card(); });
     if (!reader) {
         log_operation(std::format("Отказ в выдаче книги ID={}: читатель \"{}\" не найден", book_id, library_card), "WARN");
         throw ObjectNotFoundException(std::format("читатель с билетом \"{}\" не найден", library_card));
@@ -314,7 +312,7 @@ bool LibraryManager::borrow_book(const std::string& library_card, int book_id) {
         throw InvalidOperationException("читатель уже взял книгу и ещё не вернул её");
     }
 
-    auto* book_ptr = books.get_by_key(book_id, [](const auto& b) { return b ? b->get_id() : -1; });
+    const auto* book_ptr = books.get_by_key(book_id, [book_id](const auto& b) { return b && b->get_id() == book_id; });
     if (!book_ptr || !(*book_ptr)) {
         log_operation(std::format("Отказ в выдаче читателю \"{}\": книга ID={} не найдена", library_card, book_id), "ERROR");
         throw ObjectNotFoundException(std::format("книга с ID={} не найдена", book_id));
@@ -326,12 +324,12 @@ bool LibraryManager::borrow_book(const std::string& library_card, int book_id) {
 
     (*book_ptr)->set_copies((*book_ptr)->get_copies() - 1);
     reader->borrow_book(book_id);
-    log_operation(std::format("Выдана книга [ID={}, \"{}\"] читателю \"{}\" (билет: \"{}\")", book_id, (*book_ptr)->get_title(), reader->get_name(), library_card), "INFO");
+    log_operation(std::format(R"(Выдана книга [ID={}, "{}"] читателю "{}" (билет: "{}"))", book_id, (*book_ptr)->get_title(), reader->get_name(), library_card), "INFO");
     return true;
 }
 
 bool LibraryManager::return_book(const std::string& library_card) {
-    Reader* reader = readers.get_by_key(library_card, [](Reader& r) { return r.get_library_card(); });
+    Reader* reader = readers.get_by_key(library_card, [](const Reader& r) { return r.get_library_card(); });
     if (!reader) {
         log_operation(std::format("Ошибка возврата: читатель \"{}\" не найден", library_card), "ERROR");
         throw ObjectNotFoundException(std::format("читатель с билетом \"{}\" не найден", library_card));
@@ -342,17 +340,16 @@ bool LibraryManager::return_book(const std::string& library_card) {
     }
 
     int book_id = reader->get_borrowed_book_id();
-    auto* book_ptr = books.get_by_key(book_id, [](const auto& b) { return b ? b->get_id() : -1; });
-    if (book_ptr && (*book_ptr)) {
+    if (const auto* book_ptr = books.get_by_key(book_id, [](const auto& b) { return b ? b->get_id() : -1; }); book_ptr && *book_ptr) {
         (*book_ptr)->set_copies((*book_ptr)->get_copies() + 1);
     }
     reader->return_book();
-    log_operation(std::format("Возвращена книга ID={} от читателя \"{}\" (билет: \"{}\")", book_id, reader->get_name(), library_card), "INFO");
+    log_operation(std::format(R"(Возвращена книга [ID={}] от читателя "{}" (билет: "{}"))", book_id, reader->get_name(), library_card), "INFO");
     return true;
 }
 
 Book* LibraryManager::find_book_by_id(int id) {
-    auto* found = books.get_by_key(id, [](const auto& b) { return b ? b->get_id() : -1; });
+    const auto* found = books.get_by_key(id, [](const auto& b) { return b ? b->get_id() : -1; });
     if (!found || !(*found)) {
         throw ObjectNotFoundException(std::format("книга с ID={} не найдена", id));
     }
@@ -368,7 +365,7 @@ const Book* LibraryManager::find_book_by_id(int id) const {
 }
 
 Book* LibraryManager::find_book_by_title(std::string_view title) {
-    auto* found = books.find_if([title](const auto& b) { return b && b->get_title() == title; });
+    const auto* found = books.find_if([title](const auto& b) { return b && b->get_title() == title; });
     if (!found || !(*found)) {
         throw ObjectNotFoundException(std::format("книга с названием \"{}\" не найдена", title));
     }
@@ -384,7 +381,7 @@ const Book* LibraryManager::find_book_by_title(std::string_view title) const {
 }
 
 Reader* LibraryManager::find_reader_by_card(const std::string& library_card) {
-    Reader* found = readers.get_by_key(library_card, [](Reader& r) { return r.get_library_card(); });
+    Reader* found = readers.get_by_key(library_card, [](const Reader& r) { return r.get_library_card(); });
     if (!found) {
         throw ObjectNotFoundException(std::format("читатель с билетом \"{}\" не найден", library_card));
     }
@@ -459,13 +456,14 @@ const Book* LibraryManager::get_oldest_book() const {
     return oldest;
 }
 
-std::size_t LibraryManager::restock_available_books(unsigned short add_copies) {
+std::size_t LibraryManager::restock_available_books(unsigned short add_copies) const {
     if (add_copies == 0) {
         throw InvalidDataException("количество добавляемых экземпляров должно быть больше 0");
     }
 
     std::size_t updated = 0;
-    for (auto& b : books) {
+    for (const std::unique_ptr<Book>& const_b : books) {
+        auto& b = const_cast<std::unique_ptr<Book>&>(const_b);
         if (!b || !b->is_available()) continue;
         unsigned short current = b->get_copies();
         if (add_copies > std::numeric_limits<unsigned short>::max() - current) {
@@ -478,6 +476,132 @@ std::size_t LibraryManager::restock_available_books(unsigned short add_copies) {
 
     log_operation(std::format("Пополнены экземпляры для {} наименований книг (+{})", updated, add_copies), "INFO");
     return updated;
+}
+void LibraryManager::validate_load_filename(const std::string& filename) const {
+    if (filename.empty()) {
+        log_operation("Ошибка загрузки: имя файла пусто", "ERROR");
+        throw InvalidDataException("имя файла загрузки не может быть пустым");
+    }
+}
+std::ifstream LibraryManager::open_state_file(const std::string& filename) const {
+    std::ifstream in(filename);
+    if (!in.is_open()) {
+        log_operation(std::format("Ошибка загрузки: файл \"{}\" не найден", filename), "ERROR");
+        throw ObjectNotFoundException(std::format("файл \"{}\" не найден", filename));
+    }
+    return in;
+}
+int LibraryManager::read_state_header(std::ifstream& in,
+    const std::string& filename) const {
+    int loaded_next_id = 0;
+
+    if (std::string header;
+        !std::getline(in >> std::ws, header)
+        || header != "LIBRARY_STATE_V1"
+        || !(in >> loaded_next_id)
+        || loaded_next_id <= 0) {
+
+        log_operation(std::format("Ошибка загрузки: повреждён заголовок файла \"{}\"", filename), "ERROR");
+        throw InvalidDataException("некорректный заголовок файла сохранения");
+    }
+    return loaded_next_id;
+}
+
+std::unique_ptr<Book> LibraryManager::create_book_by_tag(const std::string& tag,
+    const std::string& filename) {
+    if (tag == "PRINTED")
+        return std::make_unique<PrintedBook>(1, "Tmp", "Tmp", 2000, 1, 1);
+    if (tag == "EBOOK")
+        return std::make_unique<EBook>(1, "Tmp", "Tmp", 2000, 1, 1.0, "PDF");
+    if (tag == "AUDIO")
+        return std::make_unique<AudioBook>(1, "Tmp", "Tmp", 2000, 1, 1, "Tmp");
+
+    log_operation(std::format(R"(Ошибка загрузки из "{}": неизвестный тип книги "{}")",
+        filename, tag), "ERROR");
+    throw InvalidDataException("неизвестный тип книги в файле");
+}
+
+LibraryManager::LoadedBooks
+LibraryManager::read_books_section(std::ifstream& in, const std::string& filename) {
+    std::size_t book_count = 0;
+    if (!(in >> book_count)) {
+        log_operation(std::format("Ошибка загрузки: некорректное число книг в \"{}\"", filename), "ERROR");
+        throw InvalidDataException("ошибка чтения количества книг");
+    }
+
+    LoadedBooks result;
+    for (std::size_t i = 0; i < book_count; ++i) {
+        std::string tag;
+        if (!std::getline(in >> std::ws, tag)) {
+            log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения типа книги #{}",
+                filename, i + 1), "ERROR");
+            throw InvalidDataException("ошибка чтения типа книги");
+        }
+
+        auto book = create_book_by_tag(tag, filename);
+        book->load_from_file(in);
+        result.max_id = std::max(result.max_id, book->get_id());
+        result.books.add(std::move(book));
+    }
+    return result;
+}
+
+Collection<Reader>
+LibraryManager::read_readers_section(std::ifstream& in,
+    const std::string& filename) const {
+    std::size_t reader_count = 0;
+    if (!(in >> reader_count)) {
+        log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения количества читателей",
+            filename), "ERROR");
+        throw InvalidDataException("ошибка чтения количества читателей");
+    }
+
+    Collection<Reader> readers;
+    for (std::size_t i = 0; i < reader_count; ++i) {
+        Reader r;
+        r.load_from_file(in);
+        readers.add(r);
+    }
+    return readers;
+}
+
+Collection<std::string>
+LibraryManager::read_log_section(std::ifstream& in,
+    const std::string& filename) const {
+    std::size_t log_count = 0;
+    if (!(in >> log_count)) {
+        log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения размера лога",
+            filename), "ERROR");
+        throw InvalidDataException("ошибка чтения размера лога");
+    }
+
+    Collection<std::string> log;
+    for (std::size_t i = 0; i < log_count; ++i) {
+        std::string line;
+        if (!std::getline(in >> std::ws, line)) {
+            log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения строки лога #{}",
+                filename, i + 1), "ERROR");
+            throw InvalidDataException("ошибка чтения строки лога");
+        }
+        log.add(line);
+    }
+    return log;
+}
+
+void LibraryManager::apply_loaded_state(Collection<std::unique_ptr<Book>> loaded_books,
+    Collection<Reader> loaded_readers,
+    Collection<std::string> loaded_log,
+    int loaded_next_id,
+    int max_book_id,
+    const std::string& filename) {
+    books = std::move(loaded_books);
+    readers = std::move(loaded_readers);
+    operation_log = std::move(loaded_log);
+    next_book_id = std::max(loaded_next_id, max_book_id + 1);
+
+    log_operation(
+        std::format("Загружено состояние из \"{}\" (книг: {}, читателей: {}, next_book_id={})",
+            filename, books.size(), readers.size(), next_book_id), "INFO");
 }
 
 void LibraryManager::show_detailed_inf() const {
@@ -605,86 +729,24 @@ void LibraryManager::save_state_to_file(const std::string& filename) const {
 }
 
 void LibraryManager::load_state_from_file(const std::string& filename) {
-    if (filename.empty()) {
-        log_operation("Ошибка загрузки: имя файла пусто", "ERROR");
-        throw InvalidDataException("имя файла загрузки не может быть пустым");
-    }
+    validate_load_filename(filename);
+    std::ifstream in = open_state_file(filename);
 
-    std::ifstream in(filename);
-    if (!in.is_open()) {
-        log_operation(std::format("Ошибка загрузки: файл \"{}\" не найден", filename), "ERROR");
-        throw ObjectNotFoundException(std::format("файл \"{}\" не найден", filename));
-    }
+    const int loaded_next_id = read_state_header(in, filename);
+    LoadedBooks loaded_books = read_books_section(in, filename);
+    Collection<Reader> loaded_readers = read_readers_section(in, filename);
+    Collection<std::string> loaded_log = read_log_section(in, filename);
 
-    int loaded_next_id = 0;
-    if (std::string header; !std::getline(in >> std::ws, header) || header != "LIBRARY_STATE_V1" || !(in >> loaded_next_id) || loaded_next_id <= 0) {
-        log_operation(std::format("Ошибка загрузки: повреждён заголовок файла \"{}\"", filename), "ERROR");
-        throw InvalidDataException("некорректный заголовок файла сохранения");
-    }
+    apply_loaded_state(std::move(loaded_books.books),
+        std::move(loaded_readers),
+        std::move(loaded_log),
+        loaded_next_id,
+        loaded_books.max_id,
+        filename);
+}
 
-    std::size_t book_count = 0;
-    if (!(in >> book_count)) {
-        log_operation(std::format("Ошибка загрузки: некорректное число книг в \"{}\"", filename), "ERROR");
-        throw InvalidDataException("ошибка чтения количества книг");
-    }
-
-    Collection<std::unique_ptr<Book>> temp_books;
-    int max_id = 0;
-    for (std::size_t i = 0; i < book_count; ++i) {
-        std::string tag;
-        if (!std::getline(in >> std::ws, tag)) {
-            log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения типа книги #{}", filename, i + 1), "ERROR");
-            throw InvalidDataException("ошибка чтения типа книги");
-        }
-        std::unique_ptr<Book> b;
-        if (tag == "PRINTED") b = std::make_unique<PrintedBook>(1, "Tmp", "Tmp", 2000, 1, 1);
-        else if (tag == "EBOOK") b = std::make_unique<EBook>(1, "Tmp", "Tmp", 2000, 1, 1.0, "PDF");
-        else if (tag == "AUDIO") b = std::make_unique<AudioBook>(1, "Tmp", "Tmp", 2000, 1, 1, "Tmp");
-        else {
-            log_operation(std::format("Ошибка загрузки из \"{}\": неизвестный тип книги \"{}\"", filename, tag), "ERROR");
-            throw InvalidDataException("неизвестный тип книги в файле");
-        }
-
-        b->load_from_file(in);
-        max_id = std::max(max_id, b->get_id());
-        temp_books.add(std::move(b));
-    }
-
-    std::size_t reader_count = 0;
-    if (!(in >> reader_count)) {
-        log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения количества читателей", filename), "ERROR");
-        throw InvalidDataException("ошибка чтения количества читателей");
-    }
-    Collection<Reader> temp_readers;
-    for (std::size_t i = 0; i < reader_count; ++i) {
-        Reader r;
-        r.load_from_file(in);
-        temp_readers.add(r);
-    }
-
-    std::size_t log_count = 0;
-    if (!(in >> log_count)) {
-        log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения размера лога", filename), "ERROR");
-        throw InvalidDataException("ошибка чтения размера лога");
-    }
-    Collection<std::string> temp_log;
-    for (std::size_t i = 0; i < log_count; ++i) {
-        std::string line;
-        if (!std::getline(in >> std::ws, line)) {
-            log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения строки лога #{}", filename, i + 1), "ERROR");
-            throw InvalidDataException("ошибка чтения строки лога");
-        }
-        temp_log.add(line);
-    }
-
-    books = std::move(temp_books);
-    readers = std::move(temp_readers);
-    operation_log = std::move(temp_log);
-    next_book_id = std::max(loaded_next_id, max_id + 1);
-
-    log_operation(
-        std::format("Загружено состояние из \"{}\" (книг: {}, читателей: {}, next_book_id={})",
-            filename, books.size(), readers.size(), next_book_id), "INFO");
+void LibraryManager::log_user_action(std::string_view action) const {
+    log_operation(std::string(action), "INFO");
 }
 
 void LibraryManager::generate_report(const std::string& filename) const {
