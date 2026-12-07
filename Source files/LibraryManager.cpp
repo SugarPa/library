@@ -16,6 +16,9 @@
 #include <algorithm>
 #include <limits>
 #include <string_view>
+#include <numeric>
+#include <map>
+#include <set>
 
 LibraryManager::LibraryManager() = default;
 
@@ -821,4 +824,156 @@ void print_library_stats(const LibraryManager& library) {
         << "Зарегистрировано читателей: " << library.get_readers_count() << '\n'
         << "Читателей с книгой на руках: " << library.get_readers_with_book_count() << '\n'
         << "Время формирования отчёта: " << '\n';
+}
+
+std::vector<const Book*> LibraryManager::find_books_by_criteria(
+    int min_year,
+    std::string_view type_filter,
+    bool only_available) const {
+    std::vector<const Book*> result;
+
+    for (const auto& b : books) {
+        if (!b) continue;
+        if (b->get_year() < min_year) continue;
+        if (!type_filter.empty() && b->get_type_name() != type_filter) continue;
+        if (only_available && !b->is_available()) continue;
+
+        result.push_back(b.get());
+    }
+
+    return result;
+}
+
+const Book* LibraryManager::find_book_with_min_specific_value() const {
+    auto it = std::min_element(books.begin(), books.end(),
+        [](const auto& a, const auto& b) {
+            if (!a) return false;
+            if (!b) return true;
+            return a->get_specific_value() < b->get_specific_value();
+        });
+    return (it != books.end() && *it) ? it->get() : nullptr;
+}
+
+const Book* LibraryManager::find_book_with_max_specific_value() const {
+    auto it = std::max_element(books.begin(), books.end(),
+        [](const auto& a, const auto& b) {
+            if (!a) return true;
+            if (!b) return false;
+            return a->get_specific_value() < b->get_specific_value();
+        });
+    return (it != books.end() && *it) ? it->get() : nullptr;
+}
+
+std::size_t LibraryManager::count_books_by_type(std::string_view type_name) const {
+    return static_cast<std::size_t>(std::count_if(books.begin(), books.end(),
+        [type_name](const auto& b) {
+            return b && b->get_type_name() == type_name;
+        }));
+}
+
+std::size_t LibraryManager::count_available_books() const {
+    return static_cast<std::size_t>(std::count_if(books.begin(), books.end(),
+        [](const auto& b) {
+            return b && b->is_available();
+        }));
+}
+
+std::size_t LibraryManager::count_readers_with_book_id(int book_id) const {
+    return static_cast<std::size_t>(std::count_if(readers.begin(), readers.end(),
+        [book_id](const Reader& r) {
+            return r.has_book_now() && r.get_borrowed_book_id() == book_id;
+        }));
+}
+
+std::map<std::string, std::vector<const Book*>, std::less<>> LibraryManager::group_books_by_type() const {
+    std::map<std::string, std::vector<const Book*>, std::less<>> groups;
+    std::for_each(books.begin(), books.end(), [&groups](const auto& b) {
+        if (b) {
+            groups[b->get_type_name()].push_back(b.get());
+        }
+        });
+    return groups;
+}
+
+std::set<int> LibraryManager::collect_unique_years() const {
+    std::set<int> years;
+    std::for_each(books.begin(), books.end(), [&years](const auto& b) {
+        if (b) {
+            years.insert(b->get_year());
+        }
+        });
+    return years;
+}
+
+void LibraryManager::print_stl_analytics_report() const {
+    std::cout << "\n=== STL-аналитика библиотеки ===\n";
+    std::cout << "Книг в наличии (экземпляров > 0): " << count_available_books() << '\n';
+    std::cout << "Печатных книг: " << count_books_by_type("Печатная книга") << '\n';
+    std::cout << "Электронных книг: " << count_books_by_type("Электронная книга") << '\n';
+    std::cout << "Аудиокниг: " << count_books_by_type("Аудиокнига") << '\n';
+
+    if (const Book* min_b = find_book_with_min_specific_value()) {
+        std::cout << "Минимум по специфическому показателю (" << min_b->get_specific_value() << "): ";
+        min_b->print_info();
+        std::cout << '\n';
+    }
+    if (const Book* max_b = find_book_with_max_specific_value()) {
+        std::cout << "Максимум по специфическому показателю (" << max_b->get_specific_value() << "): ";
+        max_b->print_info();
+        std::cout << '\n';
+    }
+
+    const auto years = collect_unique_years();
+    std::cout << "Уникальные годы издания (" << years.size() << "): ";
+    std::for_each(years.begin(), years.end(), [](int y) { std::cout << y << ' '; });
+    std::cout << '\n';
+
+    const auto grouped = group_books_by_type();
+    std::cout << "Группировка по типам:\n";
+    for (const auto& [type, list] : grouped) {
+        std::cout << "  [" << type << "] — " << list.size() << " шт.\n";
+    }
+}
+
+void LibraryManager::find_books_by_criteria_from_console() const {
+    int min_year = 0;
+    int type_opt = 0;
+    int avail_opt = 0;
+
+    std::cout << "Минимальный год издания: ";
+    if (!(std::cin >> min_year)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный ввод года");
+    }
+
+    std::cout << "Тип (0 - любой, 1 - Печатная, 2 - Электронная, 3 - Аудиокнига): ";
+    if (!(std::cin >> type_opt) || type_opt < 0 || type_opt > 3) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный выбор типа");
+    }
+
+    std::cout << "Только в наличии? (1 - да, 0 - нет): ";
+    if (!(std::cin >> avail_opt) || (avail_opt != 0 && avail_opt != 1)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный выбор наличия");
+    }
+
+    std::string_view type_str;
+    if (type_opt == 1) type_str = "Печатная книга";
+    else if (type_opt == 2) type_str = "Электронная книга";
+    else if (type_opt == 3) type_str = "Аудиокнига";
+
+    const auto found = find_books_by_criteria(min_year, type_str, avail_opt == 1);
+    std::cout << "\nНайдено книг (" << found.size() << "):\n";
+    for (const Book* b : found) {
+        b->print_info();
+        std::cout << '\n';
+    }
+}
+
+void LibraryManager::show_stl_analytics() const {
+    print_stl_analytics_report();
 }

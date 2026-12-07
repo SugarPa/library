@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 #include <cstddef>
+#include <map>
+#include <set>
 
 class LibraryManager {
 private:
@@ -97,6 +99,24 @@ public:
     void save_state_to_file(const std::string& filename = "library_state.txt") const;
     void load_state_from_file(const std::string& filename = "library_state.txt");
     void generate_report(const std::string& filename = "report.txt") const;
+
+    std::vector<const Book*> find_books_by_criteria(
+        int min_year,
+        std::string_view type_filter = "",
+        bool only_available = false) const;
+
+    const Book* find_book_with_min_specific_value() const;
+    const Book* find_book_with_max_specific_value() const;
+
+    std::size_t count_books_by_type(std::string_view type_name) const;
+    std::size_t count_available_books() const;
+    std::size_t count_readers_with_book_id(int book_id) const;
+
+    std::map<std::string, std::vector<const Book*>, std::less<>> group_books_by_type() const;
+    std::set<int> collect_unique_years() const;
+    void find_books_by_criteria_from_console() const;
+    void show_stl_analytics() const;
+    void print_stl_analytics_report() const;
 };
 
 void print_library_stats(const LibraryManager& library);

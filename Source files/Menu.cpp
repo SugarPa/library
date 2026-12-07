@@ -18,91 +18,32 @@ static void print_menu() {
     std::cout << "\nМеню:\n"
         << "1. Добавить книгу\n"
         << "2. Показать все книги\n"
-        << "3. Найти книгу по ID\n"
-        << "4. Найти книгу по названию\n"
-        << "5. Зарегистрировать читателя\n"
-        << "6. Показать всех читателей\n"
-        << "7. Найти читателя по номеру билета\n"
-        << "8. Выдать книгу читателю\n"
-        << "9. Вернуть книгу\n"
-        << "10. Статистика библиотеки\n"
-        << "11. Очистить все данные\n"
-        << "12. Удалить книгу\n"
-        << "13. Изменить информацию о читателе\n"
-        << "14. Отсортировать книги по году издания\n"
-        << "15. Найти самую старую книгу\n"
-        << "16. Рассчитать вес бумажной книги\n"
-        << "17. Рассчитать время скачивания электронной книги\n"
-        << "18. Показать отформатированную длительность аудиокниги\n"
-        << "19. Показать дополненную информацию про книги\n"
-        << "20. Найти книги начиная с указанного года\n"
-        << "21. Показать читателей по статусу выдачи (с книгой / без книги)\n"
-        << "22. Пополнить экземпляры доступных книг\n"
-        << "23. Показать журнал операций\n"
-        << "24. Найти читателя по имени или по ID выданной книги\n"
-        << "25. Сохранить состояние в файл\n"
-        << "26. Загрузить состояние из файла\n"
-        << "27. Сформировать текстовый отчёт\n"
+        << "3. Зарегистрировать читателя\n"
+        << "4. Найти читателя по номеру билета\n"
+        << "5. Выдать книгу читателю\n"
+        << "6. Вернуть книгу\n"
+        << "7. Очистить все данные\n"
+        << "8. Удалить книгу\n"
+        << "9. Отсортировать книги по году издания\n"
+        << "10. Показать дополненную информацию про книги\n"
+        << "11. Показать читателей по статусу выдачи (с книгой / без книги)\n"
+        << "12. Пополнить экземпляры доступных книг\n"
+        << "13. Показать журнал операций\n"
+        << "14. Найти читателя по имени или по ID выданной книги\n"
+        << "15. Сохранить состояние в файл\n"
+        << "16. Загрузить состояние из файла\n"
+        << "17. Сформировать текстовый отчёт\n"
+        << "18. Поиск книг по нескольким критериям (год, тип, наличие)\n"
+        << "19. STL-аналитика: мин/макс показатель, подсчёт, группировка\n"
         << "0. Выход\n\nВыберите действие: ";
-}
-
-static void handle_specific_book_action(const LibraryManager& library, int choice) {
-    int id;
-    std::cout << "Введите ID книги: ";
-    if (!(std::cin >> id)) {
-        std::cin.clear();
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        throw InvalidDataException("некорректный ввод ID книги");
-    }
-
-    const Book* book = library.find_book_by_id(id);
-
-    if (choice == 16) {
-        if (const auto* pBook = dynamic_cast<const PrintedBook*>(book); pBook) {
-            std::cout << "Примерный вес книги \"" << pBook->get_title()
-                << "\": " << pBook->calculate_weight_grams() << " г." << std::endl;
-        }
-        else {
-            throw InvalidOperationException("выбранная книга не является печатной");
-        }
-    }
-    else if (choice == 17) {
-        if (const auto* eBook = dynamic_cast<const EBook*>(book); eBook) {
-            double speed;
-            std::cout << "Введите скорость скачивания (Мбит/с): ";
-            if (!(std::cin >> speed)) {
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                throw InvalidDataException("некорректный ввод скорости скачивания");
-            }
-            double time_sec = eBook->calculate_download_time(speed);
-            std::cout << "Время скачивания книги \"" << eBook->get_title()
-                << "\": " << time_sec << " сек." << std::endl;
-        }
-        else {
-            throw InvalidOperationException("выбранная книга не является электронной");
-        }
-    }
-    else if (choice == 18) {
-        if (const auto* aBook = dynamic_cast<const AudioBook*>(book); aBook) {
-            std::cout << "Длительность аудиокниги \"" << aBook->get_title()
-                << "\": " << aBook->duration_formatted() << std::endl;
-        }
-        else {
-            throw InvalidOperationException("выбранная книга не является аудиокнигой");
-        }
-    }
 }
 
 static void handle_reader_action(LibraryManager& library, int choice) {
     switch (choice) {
-    case 5:
+    case 3:
         library.add_reader_from_console();
         break;
-    case 6:
-        library.show_all_readers();
-        break;
-    case 7: {
+    case 4: {
         std::string card;
         std::cout << "Введите номер читательского билета: ";
         std::getline(std::cin >> std::ws, card);
@@ -113,7 +54,7 @@ static void handle_reader_action(LibraryManager& library, int choice) {
         std::cout << "\nНайден читатель:\n" << *reader << std::endl;
         break;
     }
-    case 8: {
+    case 5: {
         std::string card;
         int book_id;
         std::cout << "Введите номер читательского билета: ";
@@ -127,42 +68,15 @@ static void handle_reader_action(LibraryManager& library, int choice) {
         library.borrow_book(card, book_id);
         break;
     }
-    case 9: {
+    case 6: {
         std::string card;
         std::cout << "Введите номер читательского билета: ";
         std::getline(std::cin >> std::ws, card);
         library.return_book(card);
         break;
     }
-    case 13: {
-        std::string card;
-        std::cout << "Введите номер читательского билета: ";
-        std::getline(std::cin >> std::ws, card);
-        library.edit_reader(card);
-        break;
-    }
     default:
         break;
-    }
-}
-
-static void handle_find_books_by_year(const LibraryManager& library) {
-    int min_year;
-    std::cout << "Введите минимальный год издания: ";
-    if (!(std::cin >> min_year)) {
-        std::cin.clear();
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        throw InvalidDataException("некорректный ввод минимального года");
-    }
-    if (auto found_books = library.find_books_from_year(min_year); found_books.empty()) {
-        std::cout << "Книг начиная с " << min_year << " года не найдено." << std::endl;
-    }
-    else {
-        std::cout << "\nНайдено книг (" << found_books.size() << "):\n";
-        for (const Book* b : found_books) {
-            b->print_info();
-            std::cout << std::endl;
-        }
     }
 }
 
@@ -243,6 +157,43 @@ static void handle_delete_book(LibraryManager& library) {
     library.remove_book_by_id(book_id);
 }
 
+static void handle_search_books_by_criteria(const LibraryManager& library) {
+    int min_year = 0;
+    int type_opt = 0;
+    int avail_opt = 0;
+
+    std::cout << "Минимальный год издания: ";
+    if (!(std::cin >> min_year)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный ввод года");
+    }
+    std::cout << "Тип (0 - любой, 1 - Печатная, 2 - Электронная, 3 - Аудиокнига): ";
+    if (!(std::cin >> type_opt) || type_opt < 0 || type_opt > 3) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный выбор типа");
+    }
+    std::cout << "Только в наличии? (1 - да, 0 - нет): ";
+    if (!(std::cin >> avail_opt) || (avail_opt != 0 && avail_opt != 1)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        throw InvalidDataException("некорректный выбор наличия");
+    }
+
+    std::string_view type_str;
+    if (type_opt == 1) type_str = "Печатная книга";
+    else if (type_opt == 2) type_str = "Электронная книга";
+    else if (type_opt == 3) type_str = "Аудиокнига";
+
+    auto found = library.find_books_by_criteria(min_year, type_str, avail_opt == 1);
+    std::cout << "\nНайдено книг (" << found.size() << "):\n";
+    for (const Book* b : found) {
+        b->print_info();
+        std::cout << '\n';
+    }
+}
+
 static void handle_menu_choice(LibraryManager& library, int choice) {
     switch (choice) {
     case 1:
@@ -251,84 +202,30 @@ static void handle_menu_choice(LibraryManager& library, int choice) {
     case 2:
         library.show_all_books();
         break;
-    case 3: {
-        int id;
-        std::cout << "Введите ID книги: ";
-        if (!(std::cin >> id)) {
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-            throw InvalidDataException("некорректный ввод ID книги");
-        }
-        const Book* book = library.find_book_by_id(id);
-        if (!book) {
-            throw ObjectNotFoundException("книга с таким ID не найдена");
-        }
-        std::cout << "\nНайдена книга:\n";
-        book->print_info();
-        std::cout << std::endl;
-        break;
-    }
-    case 4: {
-        std::string title;
-        std::cout << "Введите название книги: ";
-        std::getline(std::cin >> std::ws, title);
-        const Book* book = library.find_book_by_title(title);
-        if (!book) {
-            throw ObjectNotFoundException("книга с таким названием не найдена");
-        }
-        std::cout << "\nНайдена книга:\n";
-        book->print_info();
-        std::cout << std::endl;
-        break;
-    }
+    case 3:
+    case 4:
     case 5:
     case 6:
-    case 7:
-    case 8:
-    case 9:
-    case 13:
         handle_reader_action(library, choice);
         break;
-    case 10:
-        print_library_stats(library);
-        break;
-    case 11:
+    case 7:
         library.clear_all_data();
         break;
-    case 12:
+    case 8:
         handle_delete_book(library);
         break;
-    case 14:
+    case 9:
         library.sort_books_by_year();
         std::cout << "Книги отсортированы по году издания." << std::endl;
         library.show_all_books();
         break;
-    case 15: {
-        if (const Book* oldest = library.get_oldest_book(); oldest != nullptr) {
-            std::cout << "\nСамая старая книга:\n";
-            oldest->print_info();
-            std::cout << std::endl;
-        }
-        else {
-            std::cout << "Библиотека пуста!" << std::endl;
-        }
-        break;
-    }
-    case 16:
-    case 17:
-    case 18:
-        handle_specific_book_action(library, choice);
-        break;
-    case 19:
+    case 10:
         library.show_detailed_inf();
         break;
-    case 20:
-        handle_find_books_by_year(library);
-        break;
-    case 21:
+    case 11:
         handle_find_readers_by_status(library);
         break;
-    case 22: {
+    case 12: {
         unsigned short add_copies;
         std::cout << "На сколько увеличить количество экземпляров для книг в наличии: ";
         if (!(std::cin >> add_copies)) {
@@ -340,26 +237,29 @@ static void handle_menu_choice(LibraryManager& library, int choice) {
         std::cout << "Обновлено наименований книг: " << updated << std::endl;
         break;
     }
-    case 23:
+    case 13:
         library.show_operation_log();
         break;
-    case 24:
+    case 14:
         handle_find_reader_by_criterion(library);
         break;
-    case 25:
+    case 15:
         library.save_state_to_file("library_state.txt");
         std::cout << "Состояние успешно сохранено в library_state.txt." << std::endl;
         break;
-    case 26:
+    case 16:
         library.load_state_from_file("library_state.txt");
         std::cout << "Состояние успешно загружено из library_state.txt." << std::endl;
         break;
-    case 27:
+    case 17:
         library.generate_report("report.txt");
         std::cout << "Текстовый отчёт успешно сформирован в report.txt." << std::endl;
         break;
-    case 0:
-        std::cout << "Выход из программы." << std::endl;
+    case 18:
+        handle_search_books_by_criteria(library);
+        break;
+    case 19:
+        library.print_stl_analytics_report();
         break;
     default:
         throw InvalidDataException(std::format("неизвестный пункт меню: {}", choice));
