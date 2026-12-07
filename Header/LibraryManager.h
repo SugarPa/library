@@ -24,7 +24,7 @@ private:
         Collection<std::unique_ptr<Book>> books;
         int max_id = 0;
     };
-    void validate_load_filename(const std::string& filename) const;
+    void validate_load_filename(const std::string_view& filename) const;
     std::ifstream open_state_file(const std::string& filename) const;
 
     int read_state_header(std::ifstream& in, const std::string& filename) const;

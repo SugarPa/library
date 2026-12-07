@@ -227,7 +227,7 @@ void LibraryManager::remove_book(const Book& book) {
 }
 
 void LibraryManager::remove_book_by_id(int book_id) {
-    const auto* found = books.get_by_key(book_id, [book_id](const auto& b) { return b ? b->get_id() == book_id : false; });
+    const auto* found = books.get_by_key(book_id, [](const auto& b) { return b ? b->get_id() : -1; });
     if (!found || !(*found)) {
         log_operation(std::format("Ошибка удаления: книга с ID={} не найдена", book_id), "ERROR");
         throw ObjectNotFoundException(std::format("книга с ID={} не найдена", book_id));
@@ -312,7 +312,7 @@ bool LibraryManager::borrow_book(const std::string& library_card, int book_id) {
         throw InvalidOperationException("читатель уже взял книгу и ещё не вернул её");
     }
 
-    const auto* book_ptr = books.get_by_key(book_id, [book_id](const auto& b) { return b && b->get_id() == book_id; });
+    const auto* book_ptr = books.get_by_key(book_id, [](const auto& b) { return b ? b->get_id() : -1; });
     if (!book_ptr || !(*book_ptr)) {
         log_operation(std::format("Отказ в выдаче читателю \"{}\": книга ID={} не найдена", library_card, book_id), "ERROR");
         throw ObjectNotFoundException(std::format("книга с ID={} не найдена", book_id));
@@ -456,14 +456,13 @@ const Book* LibraryManager::get_oldest_book() const {
     return oldest;
 }
 
-std::size_t LibraryManager::restock_available_books(unsigned short add_copies) const {
+std::size_t LibraryManager::restock_available_books(unsigned short add_copies) const{
     if (add_copies == 0) {
         throw InvalidDataException("количество добавляемых экземпляров должно быть больше 0");
     }
 
     std::size_t updated = 0;
-    for (const std::unique_ptr<Book>& const_b : books) {
-        auto& b = const_cast<std::unique_ptr<Book>&>(const_b);
+    for (const auto& b : books) {
         if (!b || !b->is_available()) continue;
         unsigned short current = b->get_copies();
         if (add_copies > std::numeric_limits<unsigned short>::max() - current) {
@@ -477,7 +476,7 @@ std::size_t LibraryManager::restock_available_books(unsigned short add_copies) c
     log_operation(std::format("Пополнены экземпляры для {} наименований книг (+{})", updated, add_copies), "INFO");
     return updated;
 }
-void LibraryManager::validate_load_filename(const std::string& filename) const {
+void LibraryManager::validate_load_filename(const std::string_view& filename) const {
     if (filename.empty()) {
         log_operation("Ошибка загрузки: имя файла пусто", "ERROR");
         throw InvalidDataException("имя файла загрузки не может быть пустым");
@@ -547,8 +546,7 @@ LibraryManager::read_books_section(std::ifstream& in, const std::string& filenam
 }
 
 Collection<Reader>
-LibraryManager::read_readers_section(std::ifstream& in,
-    const std::string& filename) const {
+LibraryManager::read_readers_section(std::ifstream& in, const std::string& filename) const {
     std::size_t reader_count = 0;
     if (!(in >> reader_count)) {
         log_operation(std::format("Ошибка загрузки из \"{}\": ошибка чтения количества читателей",
@@ -556,13 +554,13 @@ LibraryManager::read_readers_section(std::ifstream& in,
         throw InvalidDataException("ошибка чтения количества читателей");
     }
 
-    Collection<Reader> readers;
+    Collection<Reader> loaded_readers;
     for (std::size_t i = 0; i < reader_count; ++i) {
         Reader r;
         r.load_from_file(in);
-        readers.add(r);
+        loaded_readers.add(r);
     }
-    return readers;
+    return loaded_readers;
 }
 
 Collection<std::string>
@@ -761,20 +759,49 @@ void LibraryManager::generate_report(const std::string& filename) const {
         throw InvalidOperationException(std::format("не удалось открыть файл отчёта \"{}\"", filename));
     }
 
-    std::size_t total_copies = get_total_copies();
+    const std::size_t total_copies = get_total_copies();
+    const std::size_t readers_with_books = get_readers_with_book_count();
+    const std::string generated_at = current_timestamp();
 
     report << "ОТЧЁТ ПО БИБЛИОТЕКЕ\n"
-        << "Книг: " << books.size() << "\n"
-        << "Экземпляров: " << total_copies << "\n"
-        << "Читателей: " << readers.size() << "\n";
+        << "Время формирования: " << generated_at << "\n"
+        << "Наименований книг: " << books.size() << "\n"
+        << "Всего экземпляров: " << total_copies << "\n"
+        << "Читателей зарегистрировано: " << readers.size() << "\n"
+        << "Читателей с книгой на руках: " << readers_with_books << "\n\n";
 
-    for (const auto& b : books) {
-        if (b) {
-            report << "- [ID=" << b->get_id() << "] " << b->get_title() << " (" << b->get_copies() << " экз.)\n";
+    report << "КАТАЛОГ КНИГ:\n";
+    if (books.empty()) {
+        report << "  (нет книг)\n";
+    }
+    else {
+        for (const auto& b : books) {
+            if (b) {
+                report << "  - [ID=" << b->get_id() << "] \"" << b->get_title() << "\""
+                    << " | Тип: " << b->get_type_name()
+                    << " | Издательство: " << b->get_publisher()
+                    << " | Год: " << b->get_year()
+                    << " | Экземпляров: " << b->get_copies()
+                    << " | Показатель: " << b->get_specific_value() << "\n";
+            }
         }
     }
-    for (const auto& r : readers) {
-        report << "- " << r.get_name() << " [" << r.get_library_card() << "]\n";
+
+    report << "\nСПИСОК ЧИТАТЕЛЕЙ:\n";
+    if (readers.empty()) {
+        report << "  (нет читателей)\n";
+    }
+    else {
+        for (const auto& r : readers) {
+            report << "  - " << r.get_name()
+                << " [Билет: " << r.get_library_card() << "] — ";
+            if (r.has_book_now()) {
+                report << "книга на руках (ID=" << r.get_borrowed_book_id() << ")\n";
+            }
+            else {
+                report << "книг на руках нет\n";
+            }
+        }
     }
 
     if (report.fail()) {
@@ -783,8 +810,8 @@ void LibraryManager::generate_report(const std::string& filename) const {
     }
 
     log_operation(
-        std::format("Сформирован отчёт в \"{}\" (книг: {}, экземпляров: {}, читателей: {})",
-            filename, books.size(), total_copies, readers.size()), "INFO");
+        std::format("Сформирован отчёт в \"{}\" (книг: {}, экземпляров: {}, читателей: {}, время: {})",
+            filename, books.size(), total_copies, readers.size(), generated_at), "INFO");
 }
 
 void print_library_stats(const LibraryManager& library) {
@@ -792,5 +819,6 @@ void print_library_stats(const LibraryManager& library) {
         << "Наименований книг: " << library.get_books_count() << '\n'
         << "Всего экземпляров в наличии: " << library.get_total_copies() << '\n'
         << "Зарегистрировано читателей: " << library.get_readers_count() << '\n'
-        << "Читателей с книгой на руках: " << library.get_readers_with_book_count() << '\n';
+        << "Читателей с книгой на руках: " << library.get_readers_with_book_count() << '\n'
+        << "Время формирования отчёта: " << '\n';
 }
