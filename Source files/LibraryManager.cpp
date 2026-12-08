@@ -767,11 +767,11 @@ void LibraryManager::generate_report(const std::string& filename) const {
     const std::string generated_at = current_timestamp();
 
     report << "ОТЧЁТ ПО БИБЛИОТЕКЕ\n"
-        << "Время формирования: " << generated_at << "\n"
         << "Наименований книг: " << books.size() << "\n"
         << "Всего экземпляров: " << total_copies << "\n"
         << "Читателей зарегистрировано: " << readers.size() << "\n"
-        << "Читателей с книгой на руках: " << readers_with_books << "\n\n";
+        << "Читателей с книгой на руках: " << readers_with_books << "\n\n"
+        << "Время формирования отчёта" << current_timestamp() << "\n";
 
     report << "КАТАЛОГ КНИГ:\n";
     if (books.empty()) {
@@ -906,7 +906,7 @@ std::set<int> LibraryManager::collect_unique_years() const {
 }
 
 void LibraryManager::print_stl_analytics_report() const {
-    std::cout << "\n=== STL-аналитика библиотеки ===\n";
+    std::cout << "\nИнформация:\n";
     std::cout << "Книг в наличии (экземпляров > 0): " << count_available_books() << '\n';
     std::cout << "Печатных книг: " << count_books_by_type("Печатная книга") << '\n';
     std::cout << "Электронных книг: " << count_books_by_type("Электронная книга") << '\n';
